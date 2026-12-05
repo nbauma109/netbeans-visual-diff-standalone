@@ -25,6 +25,16 @@ jobs:
           java-version: "21"
           cache: maven
 
+      - name: Check out pinned static analysis plugin
+        uses: actions/checkout@v7
+        with:
+          repository: nbauma109/static-analysis-maven-plugin
+          ref: 2c1978d56441cf7eb19d76cff82de273626068ae
+          path: static-analysis-plugin
+          persist-credentials: false
+      - name: Install pinned static analysis plugin
+        run: mvn -B -ntp -f static-analysis-plugin/pom.xml -DskipTests -Dgpg.skip=true install
+
       - name: Check out master baseline for parity comparison
         if: github.event_name == 'pull_request'
         uses: actions/checkout@v7
@@ -57,11 +67,11 @@ jobs:
           git -C sonar-parity-baseline rev-parse HEAD
           mvn --batch-mode --no-transfer-progress -f sonar-parity-baseline/pom.xml \
             -Dgpg.skip=true -DstaticAnalysis.profile=sonar-way -DstaticAnalysis.failOnViolation=false \
-            test-compile io.github.nbauma109:static-analysis-maven-plugin:0.1.4:check \
+            test-compile io.github.nbauma109:static-analysis-maven-plugin:0.1.5-SNAPSHOT:check \
             | tee "$RUNNER_TEMP/sonar-parity/local.log"
           mvn --batch-mode --no-transfer-progress -f sonar-parity-baseline/pom.xml \
             -Dgpg.skip=true -DstaticAnalysis.profile=sonar-way -DstaticAnalysis.failOnViolation=false \
-            io.github.nbauma109:static-analysis-maven-plugin:0.1.4:check-tests \
+            io.github.nbauma109:static-analysis-maven-plugin:0.1.5-SNAPSHOT:check-tests \
             | tee "$RUNNER_TEMP/sonar-parity/local-tests.log"
 
       - name: Upload parity inventories
