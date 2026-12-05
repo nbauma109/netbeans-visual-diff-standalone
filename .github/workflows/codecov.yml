@@ -12,11 +12,13 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
   coverage:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
 
     steps:
       - name: Checkout
@@ -52,13 +54,13 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p "$RUNNER_TEMP/sonar-parity"
-          curl --fail --silent --show-error --location --retry 2 --max-time 60 \
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --retry 2 --max-time 60 \
             'https://sonarcloud.io/api/issues/search?componentKeys=nbauma109_netbeans-visual-diff-standalone&branch=master&ps=500' \
             -o "$RUNNER_TEMP/sonar-parity/cloud.json"
           jq -e '.issues | type == "array"' "$RUNNER_TEMP/sonar-parity/cloud.json"
           jq '{total, paging, issues: [.issues[] | {rule, component, line, textRange, status, resolution, message}]}' \
             "$RUNNER_TEMP/sonar-parity/cloud.json"
-          curl --fail --silent --show-error --location --retry 2 --max-time 60 \
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --retry 2 --max-time 60 \
             'https://sonarcloud.io/api/project_analyses/search?project=nbauma109_netbeans-visual-diff-standalone&branch=master&ps=1' \
             -o "$RUNNER_TEMP/sonar-parity/analyses.json"
           jq '.analyses[] | {key, date, revision}' "$RUNNER_TEMP/sonar-parity/analyses.json"
@@ -98,7 +100,7 @@ jobs:
           overwrite: true
 
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v7
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           use_oidc: true
           files: ./target/site/jacoco/jacoco.xml
