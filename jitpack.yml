@@ -1,0 +1,4 @@
+jdk:
+  - openjdk21
+install:
+  - mvn -B -DskipTests -Dgpg.skip=true --no-transfer-progress install

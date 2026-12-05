@@ -20,6 +20,9 @@ jobs:
       id-token: write
     uses: ./.github/workflows/codecov.yml
 
+  jitpack:
+    uses: ./.github/workflows/jitpack.yml
+
   # Codecov reports on its own, after the coverage job has uploaded to it.
   codecov-gate:
     name: Codecov gate
@@ -102,6 +105,7 @@ jobs:
       - coverage
       - codecov-gate
       - sonar-gate
+      - jitpack
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -137,6 +141,7 @@ jobs:
       - coverage
       - codecov-gate
       - sonar-gate
+      - jitpack
       - review-threads
     if: >-
       success() &&
