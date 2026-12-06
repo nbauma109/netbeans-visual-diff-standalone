@@ -5,15 +5,20 @@ on:
     branches:
       - master
   workflow_call:
+    secrets:
+      SONAR_TOKEN:
+        required: false
   workflow_dispatch:
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
   coverage:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
 
     steps:
       - name: Checkout
@@ -25,16 +30,6 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-
-      - name: Check out pinned static analysis plugin
-        uses: actions/checkout@v7
-        with:
-          repository: nbauma109/static-analysis-maven-plugin
-          ref: 2c1978d56441cf7eb19d76cff82de273626068ae
-          path: static-analysis-plugin
-          persist-credentials: false
-      - name: Install pinned static analysis plugin
-        run: mvn -B -ntp -f static-analysis-plugin/pom.xml -DskipTests -Dgpg.skip=true install
 
       - name: Check out master baseline for parity comparison
         if: github.event_name == 'pull_request'
@@ -49,13 +44,13 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p "$RUNNER_TEMP/sonar-parity"
-          curl --fail --silent --show-error --location --retry 2 --max-time 60 \
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --retry 2 --max-time 60 \
             'https://sonarcloud.io/api/issues/search?componentKeys=nbauma109_netbeans-visual-diff-standalone&branch=master&ps=500' \
             -o "$RUNNER_TEMP/sonar-parity/cloud.json"
           jq -e '.issues | type == "array"' "$RUNNER_TEMP/sonar-parity/cloud.json"
           jq '{total, paging, issues: [.issues[] | {rule, component, line, textRange, status, resolution, message}]}' \
             "$RUNNER_TEMP/sonar-parity/cloud.json"
-          curl --fail --silent --show-error --location --retry 2 --max-time 60 \
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --retry 2 --max-time 60 \
             'https://sonarcloud.io/api/project_analyses/search?project=nbauma109_netbeans-visual-diff-standalone&branch=master&ps=1' \
             -o "$RUNNER_TEMP/sonar-parity/analyses.json"
           jq '.analyses[] | {key, date, revision}' "$RUNNER_TEMP/sonar-parity/analyses.json"
@@ -68,11 +63,11 @@ jobs:
           git -C sonar-parity-baseline rev-parse HEAD
           mvn --batch-mode --no-transfer-progress -f sonar-parity-baseline/pom.xml \
             -Dgpg.skip=true -DstaticAnalysis.profile=sonar-way -DstaticAnalysis.failOnViolation=false \
-            test-compile io.github.nbauma109:static-analysis-maven-plugin:0.1.5-SNAPSHOT:check \
+            test-compile io.github.nbauma109:static-analysis-maven-plugin:0.1.5:check \
             | tee "$RUNNER_TEMP/sonar-parity/local.log"
           mvn --batch-mode --no-transfer-progress -f sonar-parity-baseline/pom.xml \
             -Dgpg.skip=true -DstaticAnalysis.profile=sonar-way -DstaticAnalysis.failOnViolation=false \
-            io.github.nbauma109:static-analysis-maven-plugin:0.1.5-SNAPSHOT:check-tests \
+            io.github.nbauma109:static-analysis-maven-plugin:0.1.5:check-tests \
             | tee "$RUNNER_TEMP/sonar-parity/local-tests.log"
 
       - name: Upload parity inventories
@@ -85,9 +80,28 @@ jobs:
       - name: Build and test with coverage
         run: xvfb-run -a mvn --batch-mode --no-transfer-progress -Dgpg.skip=true clean verify
 
+      - name: Keep the coverage report for SonarQube Cloud
+        uses: actions/upload-artifact@v7
+        with:
+          name: sonar-coverage
+          path: target/site/jacoco/jacoco.xml
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v7
+        # Codecov reports nothing on Dependabot pull requests and branches.
+        if: >-
+          !startsWith(github.head_ref || github.ref_name, 'dependabot/') &&
+          github.event.pull_request.user.login != 'dependabot[bot]'
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           use_oidc: true
           files: ./target/site/jacoco/jacoco.xml
           fail_ci_if_error: true
+
+  sonar:
+    needs: coverage
+    uses: ./.github/workflows/sonar.yml
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
