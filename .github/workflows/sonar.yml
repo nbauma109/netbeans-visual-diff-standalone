@@ -35,17 +35,6 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - name: Check out pinned static analysis plugin
-        uses: actions/checkout@v7
-        with:
-          repository: nbauma109/static-analysis-maven-plugin
-          ref: 2c1978d56441cf7eb19d76cff82de273626068ae
-          path: static-analysis-plugin
-          persist-credentials: false
-      - name: Install pinned static analysis plugin
-        run: |
-          mvn -B -ntp -f static-analysis-plugin/pom.xml -DskipTests -Dgpg.skip=true install
-          rm -rf static-analysis-plugin
       - name: Cache SonarQube Cloud packages
         uses: actions/cache@v6
         with:
