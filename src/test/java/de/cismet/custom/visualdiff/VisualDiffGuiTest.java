@@ -78,13 +78,17 @@ class VisualDiffGuiTest {
 
     private final ConcurrentLinkedQueue<Throwable> errors = new ConcurrentLinkedQueue<>();
     private final Handler logHandler = new Handler() {
-        @Override public void publish(LogRecord record) {
-            if (record.getThrown() != null) {
-                errors.add(record.getThrown());
+        @Override public void publish(LogRecord event) {
+            if (event.getThrown() != null) {
+                errors.add(event.getThrown());
             }
         }
-        @Override public void flush() { }
-        @Override public void close() { }
+        @Override public void flush() {
+            // Errors are captured immediately; there is no buffered output.
+        }
+        @Override public void close() {
+            // No external resources are owned by this handler.
+        }
     };
     private Thread.UncaughtExceptionHandler previousHandler;
     private boolean monitoring;
