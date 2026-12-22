@@ -15,6 +15,25 @@ Supports Java syntax coloring and uses Eclipse theme.
 
 ![image](https://user-images.githubusercontent.com/9403560/152738948-847f1b5a-8ede-4375-addb-10076b6e743a.png)
 
+GUI regression tests
+====================
+
+The JUnit suite creates actual Swing diff windows and drives the navigation, selection,
+clipboard and Find actions with AWT Robot. It also checks both source documents, exact
+difference counts, scrolling, Java lexer and syntax colors, missing-input recovery,
+and repeated comparisons.
+
+On Linux, use a virtual display:
+
+```sh
+xvfb-run -a --server-args="-screen 0 1280x1024x24" mvn -Dvisualdiff.gui.required=true test
+```
+
+On an interactive desktop, run `mvn -Dvisualdiff.gui.required=true test` (the window needs
+focus and Robot uses the system clipboard). Without a display, ordinary `mvn test`
+skips the GUI tests. CI requires the GUI suite and runs it separately with light
+and dark JD-GUI configuration files. The Surefire reports are retained as artifacts.
+
 License
 =======
 

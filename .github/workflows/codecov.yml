@@ -82,7 +82,21 @@ jobs:
           path: ${{ runner.temp }}/sonar-parity/
 
       - name: Build and test with coverage
-        run: xvfb-run -a mvn --batch-mode --no-transfer-progress -Dgpg.skip=true clean verify
+        run: |
+          printf '<config><UIMainWindowPreferencesProvider.darkMode>false</UIMainWindowPreferencesProvider.darkMode></config>' > "$RUNNER_TEMP/visualdiff-light.cfg"
+          mkdir -p "$RUNNER_TEMP/visualdiff-light-prefs"
+          xvfb-run -a --server-args="-screen 0 1280x1024x24" mvn --batch-mode --no-transfer-progress \
+            -Djava.util.prefs.userRoot="$RUNNER_TEMP/visualdiff-light-prefs" \
+            -Dgpg.skip=true -Dvisualdiff.gui.required=true -Dvisualdiff.gui.theme=light \
+            -Djd-gui.cfg="$RUNNER_TEMP/visualdiff-light.cfg" clean verify
+
+      - name: Save light-theme GUI test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: visualdiff-light-tests
+          path: target/surefire-reports/
+          if-no-files-found: warn
 
       - name: Keep the coverage report for SonarQube Cloud
         uses: actions/upload-artifact@v7
@@ -103,6 +117,25 @@ jobs:
           use_oidc: true
           files: ./target/site/jacoco/jacoco.xml
           fail_ci_if_error: true
+
+      - name: Run GUI regression tests with dark-theme configuration
+        id: dark-gui
+        run: |
+          printf '<config><UIMainWindowPreferencesProvider.darkMode>true</UIMainWindowPreferencesProvider.darkMode></config>' > "$RUNNER_TEMP/visualdiff-dark.cfg"
+          mkdir -p "$RUNNER_TEMP/visualdiff-dark-prefs"
+          rm -f target/surefire-reports/TEST-de.cismet.custom.visualdiff.VisualDiffGuiTest.xml
+          xvfb-run -a --server-args="-screen 0 1280x1024x24" mvn --batch-mode --no-transfer-progress \
+            -Djava.util.prefs.userRoot="$RUNNER_TEMP/visualdiff-dark-prefs" \
+            -Dgpg.skip=true -Dvisualdiff.gui.required=true -Dvisualdiff.gui.theme=dark \
+            -Djd-gui.cfg="$RUNNER_TEMP/visualdiff-dark.cfg" -Dtest=VisualDiffGuiTest test
+
+      - name: Save dark-theme GUI test reports
+        if: always() && steps.dark-gui.outcome != 'skipped'
+        uses: actions/upload-artifact@v7
+        with:
+          name: visualdiff-dark-tests
+          path: target/surefire-reports/TEST-de.cismet.custom.visualdiff.VisualDiffGuiTest.xml
+          if-no-files-found: warn
 
   sonar:
     needs: coverage
